@@ -5,6 +5,8 @@ from flask import Blueprint, Response, current_app, jsonify, request, send_from_
 from ..extensions import db
 from ..models import ContactMessage, CoverLetter, Document, Profile, Project, Resume, Testimonial
 from ..services.auth import create_admin_token, require_admin, verify_admin_credentials
+from ..services.rate_limit import client_ip, recent_login_attempts, record_attempt, too_many_attempts
+from ..services.validation import require_safe_url
 from ..services.cms import (
     current_document,
     ensure_default_content,
@@ -119,9 +121,16 @@ def public_document(document_type):
 
 @portfolio_bp.post("/admin/login")
 def admin_login():
+    client_key = client_ip()
+    limit = current_app.config.get("LOGIN_RATE_LIMIT_ATTEMPTS", 5)
+    window = current_app.config.get("LOGIN_RATE_LIMIT_SECONDS", 60)
+    if too_many_attempts(recent_login_attempts, client_key, limit, window):
+        return jsonify({"error": "Too many login attempts. Please wait and try again."}), 429
+
     payload = request.get_json(silent=True) or {}
     username = str(payload.get("username", ""))
     password = str(payload.get("password", ""))
+    record_attempt(recent_login_attempts, client_key)
     if not verify_admin_credentials(username, password):
         return jsonify({"error": "Invalid admin credentials."}), 401
     return jsonify({"token": create_admin_token(username)})
@@ -154,11 +163,26 @@ def update_profile():
         if field in payload:
             setattr(profile_row, field, payload[field])
     if "profileImage" in payload:
-        profile_row.profile_image_url = payload["profileImage"]
+        try:
+            profile_row.profile_image_url = require_safe_url(payload["profileImage"], "Profile image")
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
     if "profileImageAlt" in payload:
         profile_row.profile_image_alt = payload["profileImageAlt"]
     if "links" in payload and isinstance(payload["links"], list):
-        profile_row.links = payload["links"]
+        safe_links = []
+        try:
+            for link in payload["links"]:
+                if not isinstance(link, dict):
+                    raise ValueError("Each profile link must include a label and URL.")
+                href = require_safe_url(link.get("href"), "Profile link")
+                label = str(link.get("label", "")).strip()
+                if not label or not href:
+                    raise ValueError("Each profile link must include a label and URL.")
+                safe_links.append({"label": label, "href": href})
+        except ValueError as exc:
+            return jsonify({"error": str(exc)}), 400
+        profile_row.links = safe_links
     if "focusStack" in payload and isinstance(payload["focusStack"], list):
         profile_row.focus_stack = payload["focusStack"]
     db.session.commit()
@@ -400,7 +424,10 @@ def create_testimonial():
     if not person_name or not text:
         return jsonify({"error": "Name and testimonial text are required."}), 400
     testimonial = Testimonial(person_name=person_name, text=text)
-    _apply_testimonial_payload(testimonial, payload)
+    try:
+        _apply_testimonial_payload(testimonial, payload)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     db.session.add(testimonial)
     db.session.commit()
     return jsonify(serialize_testimonial(testimonial)), 201
@@ -411,7 +438,10 @@ def create_testimonial():
 def update_testimonial(testimonial_id):
     testimonial = Testimonial.query.get_or_404(testimonial_id)
     payload = request.get_json(silent=True) or {}
-    _apply_testimonial_payload(testimonial, payload)
+    try:
+        _apply_testimonial_payload(testimonial, payload)
+    except ValueError as exc:
+        return jsonify({"error": str(exc)}), 400
     db.session.commit()
     return jsonify(serialize_testimonial(testimonial))
 
@@ -440,7 +470,10 @@ def _apply_project_payload(project: Project, payload: dict) -> None:
     }
     for external, internal in field_map.items():
         if external in payload:
-            setattr(project, internal, payload[external])
+            value = payload[external]
+            if external in {"githubUrl", "liveUrl", "imageUrl"}:
+                value = require_safe_url(value, external)
+            setattr(project, internal, value)
 
     if "status" in payload:
         status = payload["status"]
@@ -483,7 +516,10 @@ def _apply_testimonial_payload(testimonial: Testimonial, payload: dict) -> None:
     }
     for external, internal in field_map.items():
         if external in payload:
-            setattr(testimonial, internal, payload[external])
+            value = payload[external]
+            if external in {"imageUrl", "profileUrl"}:
+                value = require_safe_url(value, external)
+            setattr(testimonial, internal, value)
     if "approved" in payload:
         testimonial.approved = bool(payload["approved"])
     if "archived" in payload:

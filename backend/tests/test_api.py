@@ -6,6 +6,7 @@ from app.extensions import db
 from app.models import Profile, Project
 from app.routes.contact import recent_submissions
 from app.services.persistence import prepare_production_database
+from app.services.rate_limit import recent_login_attempts
 from app.services.storage import is_safe_storage_key
 from werkzeug.security import generate_password_hash
 
@@ -17,6 +18,8 @@ class TestConfig:
     SQLALCHEMY_TRACK_MODIFICATIONS = False
     FRONTEND_ORIGINS = ["http://localhost:5173"]
     CONTACT_RATE_LIMIT_SECONDS = 60
+    LOGIN_RATE_LIMIT_SECONDS = 60
+    LOGIN_RATE_LIMIT_ATTEMPTS = 5
     ADMIN_USERNAME = "admin"
     ADMIN_PASSWORD_HASH = generate_password_hash("secret-password")
     ADMIN_TOKEN_MAX_AGE_SECONDS = 43200
@@ -35,6 +38,7 @@ class TestConfig:
 
 def make_client(config=TestConfig):
     recent_submissions.clear()
+    recent_login_attempts.clear()
     app = create_app(config)
     with app.app_context():
         db.create_all()

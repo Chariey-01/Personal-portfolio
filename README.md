@@ -115,10 +115,12 @@ Copy `.env.example` to `.env` for local backend configuration.
 
 | Variable | Purpose |
 | --- | --- |
-| `SECRET_KEY` | Flask signing secret |
+| `SECRET_KEY` | Flask signing secret. Local development falls back to a built-in development value when this is blank. Production refuses a missing, fallback, or shorter-than-32-character value |
 | `DATABASE_URL` | PostgreSQL URL for production. `postgres://` and `postgresql://` both work. Local development falls back to a SQLite file when this is blank |
 | `FRONTEND_URL` | Comma-separated allowed frontend origins |
-| `CONTACT_RATE_LIMIT_SECONDS` | Reserved rate-limit window for contact submissions |
+| `CONTACT_RATE_LIMIT_SECONDS` | In-memory contact-form rate-limit window. Defaults to 60 seconds |
+| `LOGIN_RATE_LIMIT_SECONDS` | In-memory admin-login rate-limit window. Defaults to 60 seconds |
+| `LOGIN_RATE_LIMIT_ATTEMPTS` | Maximum admin login attempts in that window. Defaults to 5 |
 | `ADMIN_USERNAME` | Single portfolio-owner login name for `/admin` |
 | `ADMIN_PASSWORD_HASH` | Werkzeug password hash for the admin password; generate locally and never commit the plain password |
 | `ADMIN_TOKEN_MAX_AGE_SECONDS` | Signed admin-token lifetime |
@@ -203,11 +205,11 @@ Visitors can choose System, Light, or Dark in the top navigation. System follows
 Set these on the Vercel project before relying on the API:
 
 - `DATABASE_URL`: Neon pooled PostgreSQL connection string. Do not commit it.
-- `SECRET_KEY`: long random Flask signing secret.
+- `SECRET_KEY`: unique Flask signing secret of at least 32 characters. Production startup fails if this is unset, left as the development fallback, or otherwise weak.
 - `ADMIN_USERNAME` and `ADMIN_PASSWORD_HASH`: owner login. Generate the hash locally.
 - `FRONTEND_URL`: the public site origin. The canonical origin in `index.html` is `https://personal-portfolio-tefg.vercel.app/`.
 
-Leave `VITE_API_BASE_URL` empty so the browser calls `/api` on the same Vercel origin. Leave `STORAGE_BACKEND` unset. The Vercel entry stores uploads in PostgreSQL. Configure SMTP variables only if contact notifications should be emailed. `CONTACT_RATE_LIMIT_SECONDS` defaults to 60.
+Leave `VITE_API_BASE_URL` empty so the browser calls `/api` on the same Vercel origin. Leave `STORAGE_BACKEND` unset. The Vercel entry stores uploads in PostgreSQL. Configure SMTP variables only if contact notifications should be emailed. `CONTACT_RATE_LIMIT_SECONDS` defaults to 60. Admin login allows 5 attempts per 60 seconds from the same client on a single process.
 
 `GET /api/health` reports `durable: true` only when PostgreSQL and database storage are both active. It does not include the database host or credentials. Until `DATABASE_URL` is set, API routes return 503 and do not write to SQLite.
 
@@ -233,6 +235,10 @@ Backend:
 cd backend
 pytest
 ```
+
+The PostgreSQL persistence test runs when `PERSISTENCE_TEST_DATABASE_URL` is set. Without that variable, pytest skips it.
+
+GitHub Actions currently does not execute these jobs. Recent workflow runs end in a few seconds with no runner assigned, and the check annotation is: `The job was not started because your account is locked due to a billing issue.` Older runs concluded `startup_failure` with zero jobs. Unlock GitHub Actions billing for this account before treating CI as a test signal.
 
 ## Deployment
 
@@ -263,7 +269,26 @@ flask --app wsgi run
 
 ## Manual content still open
 
-A replacement profile photograph has not been uploaded for this change. Employment history was not added because none was verified.
+The repository includes the bundled portrait at `public/images/profile/charity-jepkoech.jpg`. Employment history was not added because none was verified.
+
+## Security notes
+
+Implemented in this repository:
+
+- Production refuses the development `SECRET_KEY` fallback.
+- Admin login and the contact form use in-memory rate limits.
+- Contact fields have maximum lengths that match the stored columns.
+- Public links and image URLs accept site paths or `http(s)` URLs only.
+- API responses send `X-Content-Type-Options`, `X-Frame-Options`, `Referrer-Policy`, and `Permissions-Policy`.
+- GitHub Actions workflow permissions are `contents: read`.
+- Contact and login limits trust `X-Forwarded-For` only when `VERCEL` or `TRUST_PROXY` is set.
+
+Still open:
+
+- Rate limits live in process memory, so they reset on a new serverless instance.
+- The admin token is stored in `localStorage`.
+- A strict Content-Security-Policy is not set, because `index.html` uses an inline theme bootstrap script.
+- Frontend audit findings remain in Vite, Vitest, and jsdom until those tools can take a major-version upgrade.
 
 ## Design Inspiration
 
