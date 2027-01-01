@@ -3,6 +3,7 @@ import { FormEvent, useState } from "react";
 import { SectionHeading } from "../components/SectionHeading";
 import { usePortfolioContent } from "../data/PortfolioContentContext";
 import { inquiryTypes, submitContact } from "../services/contact";
+import { safeUrl } from "../services/safeUrl";
 
 const initialState = { name: "", email: "", inquiryType: "Job Opportunity", message: "" };
 
@@ -14,6 +15,8 @@ export function Contact() {
   const emailHref = `mailto:${profile.email}?subject=${encodeURIComponent("Portfolio Inquiry")}`;
   const githubLink = profile.links.find((link) => link.label.toLowerCase() === "github");
   const linkedInLink = profile.links.find((link) => link.label.toLowerCase() === "linkedin");
+  const githubHref = safeUrl(githubLink?.href);
+  const linkedInHref = safeUrl(linkedInLink?.href);
 
   async function handleSubmit(event: FormEvent<HTMLFormElement>) {
     event.preventDefault();
@@ -59,14 +62,14 @@ export function Contact() {
               <Mail aria-hidden="true" size={18} />
               Email
             </a>
-            {githubLink ? (
-              <a className="icon-link" href={githubLink.href} target="_blank" rel="noreferrer">
+            {githubHref ? (
+              <a className="icon-link" href={githubHref} target="_blank" rel="noreferrer">
                 <Github aria-hidden="true" size={18} />
                 GitHub
               </a>
             ) : null}
-            {linkedInLink ? (
-              <a className="icon-link" href={linkedInLink.href} target="_blank" rel="noreferrer">
+            {linkedInHref ? (
+              <a className="icon-link" href={linkedInHref} target="_blank" rel="noreferrer">
                 <Linkedin aria-hidden="true" size={18} />
                 LinkedIn
               </a>

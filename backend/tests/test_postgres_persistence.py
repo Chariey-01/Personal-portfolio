@@ -10,6 +10,7 @@ from app.config import normalize_database_url
 from app.extensions import db
 from app.models import ContactMessage, StoredFile
 from app.routes.contact import recent_submissions
+from app.services.rate_limit import recent_login_attempts
 from app.services.persistence import MIGRATIONS_DIRECTORY, prepare_production_database
 from sqlalchemy import text
 from sqlalchemy.engine import make_url
@@ -40,6 +41,8 @@ def _postgres_config(url: str):
         SQLALCHEMY_TRACK_MODIFICATIONS = False
         FRONTEND_ORIGINS = ["http://localhost:5173"]
         CONTACT_RATE_LIMIT_SECONDS = 60
+        LOGIN_RATE_LIMIT_SECONDS = 60
+        LOGIN_RATE_LIMIT_ATTEMPTS = 20
         ADMIN_USERNAME = "admin"
         ADMIN_PASSWORD_HASH = generate_password_hash("secret-password")
         ADMIN_TOKEN_MAX_AGE_SECONDS = 43200
@@ -65,6 +68,7 @@ def test_postgres_data_survives_a_new_app_instance():
     url = _isolated_database_url(url)
 
     recent_submissions.clear()
+    recent_login_attempts.clear()
     app = create_app(_postgres_config(url))
     assert prepare_production_database(app) is None
     with app.app_context():

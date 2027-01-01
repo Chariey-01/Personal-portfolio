@@ -3,7 +3,7 @@ from pathlib import Path
 from flask import Flask, jsonify, request
 from flask_cors import CORS
 
-from .config import Config
+from .config import Config, is_production_environment
 from .extensions import db, migrate
 from .cli import cli_bp
 from .routes.contact import contact_bp
@@ -16,9 +16,20 @@ def create_app(config_object=Config):
     app = Flask(__name__)
     app.config.from_object(config_object)
 
+    if is_production_environment() and not app.config.get("TESTING"):
+        app.config["DEBUG"] = False
+        app.config["TESTING"] = False
+        app.config["PROPAGATE_EXCEPTIONS"] = False
+
     db.init_app(app)
     migrate.init_app(app, db, directory=MIGRATIONS_DIRECTORY)
-    CORS(app, origins=app.config["FRONTEND_ORIGINS"])
+    CORS(
+        app,
+        origins=app.config["FRONTEND_ORIGINS"],
+        supports_credentials=False,
+        allow_headers=["Content-Type", "Authorization"],
+        methods=["GET", "POST", "PATCH", "DELETE", "OPTIONS"],
+    )
 
     app.register_blueprint(portfolio_bp, url_prefix="/api")
     app.register_blueprint(contact_bp, url_prefix="/api")
@@ -30,6 +41,15 @@ def create_app(config_object=Config):
         if not error or request.path == "/api/health":
             return None
         return jsonify({"error": error}), 503
+
+    @app.after_request
+    def set_security_headers(response):
+        response.headers.setdefault("X-Content-Type-Options", "nosniff")
+        response.headers.setdefault("X-Frame-Options", "DENY")
+        response.headers.setdefault("Referrer-Policy", "strict-origin-when-cross-origin")
+        response.headers.setdefault("Permissions-Policy", "camera=(), microphone=(), geolocation=()")
+        response.headers.setdefault("Cache-Control", "no-store")
+        return response
 
     @app.get("/api/health")
     def health():

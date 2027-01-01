@@ -1,4 +1,5 @@
 import { ChevronDown, Download, FileText } from "lucide-react";
+import { safeUrl } from "../services/safeUrl";
 
 type DocumentsDropdownProps = {
   resumeUrl?: string | null;
@@ -16,6 +17,9 @@ export function DocumentsDropdown({
   align = "left",
 }: DocumentsDropdownProps) {
   const panelAlignment = align === "right" ? "right-0" : "left-0";
+  const safeResumeUrl = safeUrl(resumeUrl);
+  const safeCvUrl = safeUrl(cvUrl);
+  const safeCoverLetterUrl = safeUrl(coverLetterUrl);
 
   return (
     <details className="group relative z-30">
@@ -25,24 +29,24 @@ export function DocumentsDropdown({
         <ChevronDown className="transition group-open:rotate-180" aria-hidden="true" size={16} />
       </summary>
       <div className={`absolute ${panelAlignment} z-30 mt-2 grid w-72 max-w-[calc(100vw-2rem)] gap-2 rounded-md border border-white/10 bg-ink/95 p-2 shadow-soft backdrop-blur`}>
-        {resumeUrl ? (
+        {safeResumeUrl ? (
           <>
-            <DocumentAction label="View Resume" url={resumeUrl} />
-            <DocumentAction label="Download Resume" url={resumeUrl} download />
+            <DocumentAction label="View Resume" url={safeResumeUrl} />
+            <DocumentAction label="Download Resume" url={safeResumeUrl} download />
           </>
         ) : (
           <UnavailableDocument label="Resume not uploaded yet" />
         )}
-        {cvUrl ? (
+        {safeCvUrl ? (
           <>
-            <DocumentAction label="View CV" url={cvUrl} />
-            <DocumentAction label="Download CV" url={cvUrl} download />
+            <DocumentAction label="View CV" url={safeCvUrl} />
+            <DocumentAction label="Download CV" url={safeCvUrl} download />
           </>
         ) : null}
-        {coverLetterUrl ? (
+        {safeCoverLetterUrl ? (
           <>
-            <DocumentAction label="View Cover Letter" url={coverLetterUrl} />
-            <DocumentAction label="Download Cover Letter" url={coverLetterUrl} download />
+            <DocumentAction label="View Cover Letter" url={safeCoverLetterUrl} />
+            <DocumentAction label="Download Cover Letter" url={safeCoverLetterUrl} download />
           </>
         ) : (
           <UnavailableDocument label="Cover letter not uploaded yet" />

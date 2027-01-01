@@ -1,6 +1,7 @@
 import { ArrowDown, Mail } from "lucide-react";
 import { DocumentsDropdown } from "../components/DocumentsDropdown";
 import { usePortfolioContent } from "../data/PortfolioContentContext";
+import { safeUrl } from "../services/safeUrl";
 
 export function Hero() {
   const { profile } = usePortfolioContent();
@@ -52,7 +53,7 @@ export function Hero() {
             <div className="aspect-square overflow-hidden rounded-full border border-white/15 shadow-portrait">
               <img
                 className="h-full w-full object-cover object-center"
-                src={profile.profileImage}
+                src={safeUrl(profile.profileImage) ?? "/images/profile/charity-jepkoech.jpg"}
                 alt={profile.profileImageAlt}
                 width={768}
                 height={768}

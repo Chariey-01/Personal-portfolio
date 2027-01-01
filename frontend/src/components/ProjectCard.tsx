@@ -1,6 +1,7 @@
 import { useState } from "react";
 import { ArrowUpRight, Github, ImageIcon } from "lucide-react";
 import type { Project } from "../types/portfolio";
+import { safeUrl } from "../services/safeUrl";
 
 type ProjectCardProps = {
   project: Project;
@@ -11,9 +12,11 @@ export function ProjectCard({ project }: ProjectCardProps) {
   const [imageFailed, setImageFailed] = useState(false);
   const stack = Array.isArray(project.stack) ? project.stack : [];
   const previewItems = stack.slice(0, 3);
-  const repoUrl = project.repoUrl ?? project.githubUrl;
+  const repoUrl = safeUrl(project.repoUrl ?? project.githubUrl);
+  const liveUrl = safeUrl(project.liveUrl);
+  const imageUrl = safeUrl(project.imageUrl);
   const status = project.status === "shipped" ? "Live" : project.status.replace("-", " ");
-  const showImage = Boolean(project.imageUrl) && !imageFailed;
+  const showImage = Boolean(imageUrl) && !imageFailed;
   const imageAlt = project.imageAlt?.trim() || `${project.title} application interface`;
 
   return (
@@ -23,7 +26,7 @@ export function ProjectCard({ project }: ProjectCardProps) {
           {showImage ? (
             <img
               className="h-full w-full object-cover object-top transition duration-300 group-hover:scale-[1.02]"
-              src={project.imageUrl}
+              src={imageUrl}
               alt={imageAlt}
               loading="lazy"
               decoding="async"
@@ -75,8 +78,8 @@ export function ProjectCard({ project }: ProjectCardProps) {
               Code
             </a>
           ) : null}
-          {project.liveUrl ? (
-            <a className="icon-link" href={project.liveUrl} target="_blank" rel="noopener noreferrer">
+          {liveUrl ? (
+            <a className="icon-link" href={liveUrl} target="_blank" rel="noopener noreferrer">
               <ArrowUpRight aria-hidden="true" size={18} />
               Live
             </a>

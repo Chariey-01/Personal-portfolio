@@ -5,6 +5,7 @@ from flask import Blueprint, current_app, jsonify, request
 from ..extensions import db
 from ..services.email import send_contact_notification
 from ..models import ContactMessage
+from ..services.rate_limit import client_ip
 from ..services.validation import validate_contact_payload
 
 contact_bp = Blueprint("contact", __name__)
@@ -13,7 +14,7 @@ recent_submissions = {}
 
 @contact_bp.post("/contact")
 def contact():
-    client_key = request.headers.get("X-Forwarded-For", request.remote_addr or "unknown").split(",")[0]
+    client_key = client_ip()
     now = datetime.now(timezone.utc)
     window = timedelta(seconds=current_app.config["CONTACT_RATE_LIMIT_SECONDS"])
     last_submission = recent_submissions.get(client_key)
